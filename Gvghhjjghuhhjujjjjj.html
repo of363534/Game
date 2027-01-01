@@ -301,7 +301,9 @@ function world(q,X,Z,k,list){poly(q,LAND,X,Z);q.fillStyle='#4d8f34';q.fill();
  const dr=Math.min(3.5,Math.max(1.2,k*20));q.fillStyle='#1e40ff';q.beginPath();HS.forEach(h=>{const x=X(h.x),y=Z(h.z);q.moveTo(x+dr,y);q.arc(x,y,dr,0,7)});q.fill()}
 function mini(){const px=P.position.x,pz=P.position.z;mx.fillStyle='#2a6f9e';mx.fillRect(0,0,160,160);mx.save();mx.translate(80,80);mx.rotate(yaw);mx.scale(1.2,1.2);mx.translate(-px,-pz);
  world(mx,v=>v,v=>v,1,seg.filter(s=>segD(px,pz,...s)<120));mx.restore();
- mx.save();mx.translate(80,80);mx.rotate(yaw-P.rotation.y);mx.fillStyle='#fff';mx.beginPath();mx.moveTo(0,-11);mx.lineTo(8,9);mx.lineTo(-8,9);mx.fill();mx.restore()}
+ mx.save();mx.translate(80,80);mx.rotate(yaw-P.rotation.y);mx.fillStyle='#fff';mx.beginPath();mx.moveTo(0,-11);mx.lineTo(8,9);mx.lineTo(-8,9);mx.fill();mx.restore();
+ for(const i in others){const q=others[i].g.position;let a=(q.x-px)*1.2,b=(q.z-pz)*1.2;const x=a*Math.cos(yaw)-b*Math.sin(yaw),y=a*Math.sin(yaw)+b*Math.cos(yaw),k=Math.min(1,70/(Math.hypot(x,y)||1));
+  mx.fillStyle='#3f3';mx.strokeStyle='#000';mx.lineWidth=2;mx.beginPath();mx.arc(80+x*k,80+y*k,6,0,7);mx.stroke();mx.fill()}}
 let zoom=2,view;
 function drawBig(){const c=$('bc'),W=c.width=innerWidth,H=c.height=innerHeight,q=c.getContext('2d'),
  k=zoom==2?Math.min(W/10000,H/14000):Math.min(W,H)/[900,3000][zoom],ox=zoom==2?-150:P.position.x,oz=zoom==2?220:P.position.z,
@@ -310,8 +312,10 @@ function drawBig(){const c=$('bc'),W=c.width=innerWidth,H=c.height=innerHeight,q
  q.font='bold 12px sans-serif';q.textAlign='center';q.fillStyle='#fff';
  Object.values(CITY).forEach(c=>{q.fillRect(X(c.x)-3,Z(c.z)-3,6,6);q.fillText(c.n,X(c.x),Z(c.z)-6)});
  q.fillStyle='#ff2020';q.beginPath();q.arc(X(P.position.x),Z(P.position.z),6,0,7);q.fill();
+ for(const i in others){const p=others[i].g.position;q.fillStyle='#3f3';q.beginPath();q.arc(X(p.x),Z(p.z),6,0,7);q.fill();q.fillText(NM(+i),X(p.x),Z(p.z)-10)}
  q.fillStyle='#fff';q.fillText('Tap a city name to travel there',W/2,H-24)}
 $('map').onpointerdown=()=>{jx=jy=0;$('big').style.display='block';drawBig()};
+setInterval(()=>{if($('big').style.display==='block')drawBig()},1000);
 $('bx').onpointerdown=()=>$('big').style.display='none';
 $('bz').onpointerdown=()=>{zoom=(zoom+1)%3;drawBig()};
 $('bc').onpointerdown=e=>{const c=Object.values(CITY).find(c=>Math.hypot(view.X(c.x)-e.clientX,view.Z(c.z)-6-e.clientY)<18);if(!c)return;
@@ -771,7 +775,7 @@ function net(d){
  if(rtcDB)vSync();
  const m=$('near');m.style.display=close.length?'block':'none';m.textContent='👥 Nearby: '+close.join(', ');
  if(db&&(nt-=d)<=0){nt=.2;beat+=.2;const p=drive?drive.q.position:P.position;
-  const v={x:+p.x.toFixed(1),y:+(drive?drive.q.position.y:P.position.y).toFixed(1),z:+p.z.toFixed(1),r:+(drive?drive.q.rotation.y:P.rotation.y).toFixed(2),c:drive?1:0,s:zz?1:0,p:ride?1:0},j=JSON.stringify(v);
+  const v={x:+p.x.toFixed(1),y:+(drive?drive.q.position.y:P.position.y).toFixed(1),z:+p.z.toFixed(1),r:+(drive?drive.q.rotation.y:P.rotation.y).toFixed(2),c:drive?1:0,s:zz?1:0},j=JSON.stringify(ride?Object.assign(v,{p:1}):v);
   if(j!==sent||beat>5){sent=j;beat=0;db.ref('players/'+me).set(v)}}}
 // ===== proximity voice (WebRTC, signalled through the database) =====
 let rtcDB=null,mic=null;const peers={};
@@ -795,17 +799,20 @@ async function voiceStart(D){
    if(m.type==='offer'){const p=vPeer(i,false);p.sid=m.sid;await p.pc.setRemoteDescription({type:'offer',sdp:m.sdp});await p.pc.setLocalDescription(await p.pc.createAnswer());await vSend(i,p)}
    else{const p=peers[i];if(p&&p.sid===m.sid&&p.pc.signalingState==='have-local-offer')await p.pc.setRemoteDescription({type:'answer',sdp:m.sdp})}}catch(e){vClose(i)}};
  inbox.on('child_added',got);inbox.on('child_changed',got);rtcDB=D}
-function online(){if(!FB.databaseURL)return;
+function netMsg(t){let b=$('netst');if(!b){b=document.createElement('div');b.id='netst';b.style.cssText='position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:9;padding:2px 10px;border-radius:10px;background:#000a;color:#fff;font:12px sans-serif;pointer-events:none;white-space:nowrap';document.body.appendChild(b)}b.textContent='🌐 '+t}
+function netCount(){netMsg('অনলাইনে বন্ধু: '+Object.keys(others).length)}
+function online(){if(!FB.databaseURL)return netMsg('Firebase নেই');netMsg('সংযোগ হচ্ছে...');
  const load=f=>new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-'+f+'-compat.js';e.onload=ok;e.onerror=no;document.head.appendChild(e)});
  load('app').then(()=>load('database')).then(()=>{firebase.initializeApp(FB);const D=firebase.database(),all=D.ref('players');
   const claim=()=>D.ref('players/'+me).transaction(v=>v?undefined:{x:P.position.x,y:0,z:P.position.z,r:0,c:0,s:1},(e,ok)=>{
-   if(e)return;if(!ok){me=Math.random()*1000|0;spawn();claim();return}
-   D.ref('.info/connected').on('value',c=>{if(c.val()){D.ref('players/'+me).onDisconnect().remove();sent=''}});db=D;voiceStart(D);
+   if(e){netMsg('সমস্যা: '+e.message);return}if(!ok){me=Math.random()*1000|0;spawn();claim();return}
+   D.ref('.info/connected').on('value',c=>{if(c.val()){D.ref('players/'+me).onDisconnect().remove();sent=''}});db=D;netCount();voiceStart(D);
    const upd=q=>{const i=q.key,v=q.val();if(+i===me||!HS[i])return;let o=others[i];
-    if(!o){o=others[i]={g:body(),n:tag(NM(+i),'#6f6'),car:mkCar(0xe0a020)};o.car.rem=+i;o.g.position.set(v.x,0,v.z)}o.v=v};
-   all.on('child_added',upd);all.on('child_changed',upd);
-   all.on('child_removed',q=>{const o=others[q.key];vClose(q.key);if(o){drop(o);dropCar(o.car);delete others[q.key]}})},false);
-  claim()}).catch(()=>toast('Online connection failed'))}
+    if(!o){o=others[i]={g:body(),n:tag(NM(+i),'#6f6'),car:mkCar(0xe0a020)};o.car.rem=+i;o.g.position.set(v.x,0,v.z)}o.v=v;netCount()};
+   const safe=q=>{try{upd(q)}catch(e){netMsg('ত্রুটি: '+e.message)}};
+   const bad2=e=>netMsg('সমস্যা: '+e.message);all.on('child_added',safe,bad2);all.on('child_changed',safe,bad2);
+   all.on('child_removed',q=>{const o=others[q.key];vClose(q.key);if(o){drop(o);dropCar(o.car);delete others[q.key];netCount()}})},false);
+  claim()}).catch(e=>netMsg('সংযোগ হয়নি, ইন্টারনেট দেখুন'))}
 // ===== save, shop, settings, missions, fuel, food, weather =====
 let V={};try{V=JSON.parse(localStorage.getItem('pagla'))||{}}catch(e){}
 let own=V.own||[0],mags=V.mags??6,food=V.food??100,fuel=V.fuel??100,shirt=V.shirt||0x2f7de0,paint=V.paint||0,myHome=V.house??-1,cfg=V.cfg&&V.cfg.v2?V.cfg:Object.assign({snd:1,btn:1},V.cfg,{hq:0,v2:1}),job=null,et=0,sv=0,fogT=0,foggy=0,boltT=5;cfg.hq=+HQ;
